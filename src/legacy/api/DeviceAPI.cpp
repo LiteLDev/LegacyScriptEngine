@@ -71,7 +71,7 @@ Local<Value> DeviceClass::getAvgPing() const {
         Player* player = getPlayer();
         if (!player) return {};
 
-        return Number::newNumber(player->getNetworkStatus()->mAveragePing.get().count());
+        return Number::newNumber(player->getNetworkStatus()->mCurrentPing.get().count());
     }
     CATCH_AND_THROW
 }
@@ -81,7 +81,7 @@ Local<Value> DeviceClass::getAvgPacketLoss() const {
         Player* player = getPlayer();
         if (!player) return {};
 
-        return Number::newNumber(player->getNetworkStatus()->mAveragePacketLoss);
+        return Number::newNumber(player->getNetworkStatus()->mCurrentPacketLoss);
     }
     CATCH_AND_THROW
 }

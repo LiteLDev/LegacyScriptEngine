@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Migrated `tooth.json` to `lip.toml` (format 4, lip v0.40.0); every variant now has a server and a client entry
 - Removed the `client`, `client_nodejs`, `client_quickjs`, `client_lua` and `client_python` variants: install `#lua`, `#quickjs`, `#nodejs`, `#python` (or the default variant) on both sides
+- Removed redundant CleanupHook for Node.js engine to avoid crash when server shutdown
 
 ## [0.23.1] - 2026-11-04
 

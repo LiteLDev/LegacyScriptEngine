@@ -194,16 +194,6 @@ std::shared_ptr<ScriptEngine> newEngine() {
     setups[engine]       = std::move(setup);
     isRunning[env]       = true;
 
-    node::AddEnvironmentCleanupHook(
-        isolate,
-        [](void* arg) {
-            static_cast<ScriptEngine*>(arg)->destroy();
-            lse::LegacyScriptEngine::getLogger().debug("Destroy ScriptEngine for node.js [{}]", arg);
-            lse::LegacyScriptEngine::getLogger().debug("Destroy EnvironmentCleanupHook");
-        },
-        engine.get()
-    );
-
     return engine;
 }
 
@@ -327,7 +317,7 @@ bool loadPluginCode(
             }
             if (errorMsg->IsString()) {
                 v8::String::Utf8Value value{it->second->isolate(), errorMsg};
-                auto error = std::string{*value, static_cast<size_t>(value.length())};
+                auto                  error = std::string{*value, static_cast<size_t>(value.length())};
                 ::legacy::script_error::printRawError(error, logger);
                 logger.error(error);
                 loadFailed = true;

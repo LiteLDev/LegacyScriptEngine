@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/LiteLDev/LegacyScriptEngine"
-version = "0.23.1"
+version = "0.23.2"
 
 [info]
 name = "LegacyScriptEngine"

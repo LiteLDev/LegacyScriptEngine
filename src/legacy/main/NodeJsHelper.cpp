@@ -30,11 +30,26 @@ bool                     nodeJsInited = false;
 std::vector<std::string> args;
 std::vector<std::string> exec_args;
 
-std::unique_ptr<node::MultiIsolatePlatform>                                                      platform = nullptr;
-std::unordered_map<std::shared_ptr<ScriptEngine>, node::Environment*>                            environments;
-std::unordered_map<std::shared_ptr<ScriptEngine>, std::unique_ptr<node::CommonEnvironmentSetup>> setups;
-std::unordered_map<node::Environment*, bool>                                                     isRunning;
-std::set<node::Environment*>                                                                     uvLoopTask;
+// Owns the node environments. Its destructor destroys the ScriptEngine wrappers before the
+// environments and isolates are torn down, so no ScriptX Global can outlive its isolate
+// during process exit (V8Engine::destroy clears ScriptX's global reference bookkeeping).
+struct EnvironmentSetups {
+    std::unordered_map<std::shared_ptr<ScriptEngine>, std::unique_ptr<node::CommonEnvironmentSetup>> map;
+
+    ~EnvironmentSetups() {
+        for (auto& entry : map) {
+            if (entry.first) {
+                entry.first->destroy();
+            }
+        }
+    }
+};
+
+std::unique_ptr<node::MultiIsolatePlatform>                           platform = nullptr;
+std::unordered_map<std::shared_ptr<ScriptEngine>, node::Environment*> environments;
+EnvironmentSetups                                                     setups;
+std::unordered_map<node::Environment*, bool>                          isRunning;
+std::set<node::Environment*>                                          uvLoopTask;
 
 ll::Expected<> PatchDelayImport(HMODULE hAddon, HMODULE hLibNode) {
     BYTE* base = reinterpret_cast<BYTE*>(hAddon);
@@ -191,7 +206,7 @@ std::shared_ptr<ScriptEngine> newEngine() {
         static_cast<void*>(engine.get())
     );
     environments[engine] = env;
-    setups[engine]       = std::move(setup);
+    setups.map[engine]   = std::move(setup);
     isRunning[env]       = true;
 
     return engine;
@@ -217,8 +232,8 @@ bool loadPluginCode(
     entryScriptPath = ll::string_utils::replaceAll(entryScriptPath, "\\", "/");
 
     // Find setup
-    auto it = setups.find(engine);
-    if (it == setups.end()) return false;
+    auto it = setups.map.find(engine);
+    if (it == setups.map.end()) return false;
 
     auto env = it->second->env();
 
@@ -368,8 +383,8 @@ node::Environment* getEnvironmentOf(std::shared_ptr<ScriptEngine> const& engine)
 }
 
 v8::Isolate* getIsolateOf(std::shared_ptr<ScriptEngine> const& engine) {
-    auto it = setups.find(engine);
-    if (it == setups.end()) return nullptr;
+    auto it = setups.map.find(engine);
+    if (it == setups.map.end()) return nullptr;
     return it->second->isolate();
 }
 

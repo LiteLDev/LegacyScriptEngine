@@ -49,11 +49,51 @@ constexpr auto PluginManagerName = "lse-nodejs";
 void BindAPIs(std::shared_ptr<ScriptEngine> const& engine);
 void LLSERemoveTimeTaskData(std::shared_ptr<ScriptEngine> const& engine);
 bool LLSERemoveAllEventListeners(std::shared_ptr<ScriptEngine> engine);
+bool LLSERemoveCmdCallback(std::shared_ptr<ScriptEngine> engine);
+bool LLSERemoveCmdRegister(std::shared_ptr<ScriptEngine> engine);
 bool LLSERemoveAllExportedFuncs(std::shared_ptr<ScriptEngine> const& engine);
 bool LLSECallEventsOnHotLoad(std::shared_ptr<ScriptEngine> const& engine);
 bool LLSECallEventsOnUnload(std::shared_ptr<ScriptEngine> const& engine);
 
 namespace lse {
+
+namespace {
+
+// Release everything owned by an engine that is not going to be used anymore.
+// Must be called while the engine's script runtime is still alive.
+void disposeEngine(std::shared_ptr<ScriptEngine> const& engine) {
+    if (!engine) return;
+#ifndef LSE_BACKEND_NODEJS
+    LLSERemoveTimeTaskData(engine);
+#endif
+    LLSERemoveAllEventListeners(engine);
+    LLSERemoveCmdCallback(engine);
+    LLSERemoveCmdRegister(engine);
+    LLSERemoveAllExportedFuncs(engine);
+    EngineOwnData::clearEngineObjects(engine);
+    EngineManager::unregisterEngine(engine);
+#ifdef LSE_BACKEND_NODEJS
+    NodeJsHelper::stopEngine(engine);
+#endif
+}
+
+// Destroys the engine when leaving the scope unless dismissed, so that every failure
+// path (including early returns) releases the script engine.
+class EngineCleanupGuard {
+    std::shared_ptr<ScriptEngine> engine_;
+    bool                          dismissed_ = false;
+
+public:
+    explicit EngineCleanupGuard(std::shared_ptr<ScriptEngine> engine) : engine_(std::move(engine)) {}
+
+    ~EngineCleanupGuard() {
+        if (!dismissed_) disposeEngine(engine_);
+    }
+
+    void dismiss() { dismissed_ = true; }
+};
+
+} // namespace
 
 PluginManager::PluginManager() : ll::mod::ModManager(PluginManagerName) {}
 PluginManager::~PluginManager() = default;
@@ -126,6 +166,7 @@ ll::Expected<> PluginManager::load(ll::mod::Manifest manifest) {
     auto scriptEngine = EngineManager::newEngine(manifest.name);
     auto plugin       = std::make_shared<ScriptPlugin>(manifest);
 
+    EngineCleanupGuard cleanupGuard(scriptEngine);
     try {
         EngineScope engineScope(scriptEngine.get());
 
@@ -215,31 +256,20 @@ ll::Expected<> PluginManager::load(ll::mod::Manifest manifest) {
             return true;
         });
 
-        return plugin->onLoad().transform([&, this] { addMod(manifest.name, plugin); });
-    } catch (Exception const& e) {
-        if (scriptEngine) {
-            auto error = [&] {
-                EngineScope engineScope(scriptEngine.get());
-                ::legacy::script_error::printException(e, LegacyScriptEngine::getLogger());
-                return ll::makeStringError(
-                    "Failed to load plugin {0}: {1}\n{2}"_tr(manifest.name, e.message(), e.stacktrace())
-                );
-            }();
-
-#ifndef LSE_BACKEND_NODEJS
-            LLSERemoveTimeTaskData(scriptEngine);
-#endif
-            LLSERemoveAllEventListeners(scriptEngine);
-            LLSERemoveAllExportedFuncs(scriptEngine);
-
-            EngineOwnData::clearEngineObjects(scriptEngine);
-            EngineManager::unregisterEngine(scriptEngine);
-#ifdef LSE_BACKEND_NODEJS
-            NodeJsHelper::stopEngine(scriptEngine);
-#endif
-            return error;
+        auto result = plugin->onLoad().transform([&, this] { addMod(manifest.name, plugin); });
+        if (result) {
+            cleanupGuard.dismiss();
         }
-        return ll::makeStringError("Failed to load plugin {0}: {1}"_tr(manifest.name, "ScriptEngine is nullptr"));
+        return result;
+    } catch (Exception const& e) {
+        if (!scriptEngine) {
+            return ll::makeStringError("Failed to load plugin {0}: {1}"_tr(manifest.name, "ScriptEngine is nullptr"));
+        }
+        EngineScope engineScope(scriptEngine.get());
+        ::legacy::script_error::printException(e, LegacyScriptEngine::getLogger());
+        return ll::makeStringError(
+            "Failed to load plugin {0}: {1}\n{2}"_tr(manifest.name, e.message(), e.stacktrace())
+        );
     }
 }
 
@@ -260,6 +290,8 @@ ll::Expected<> PluginManager::unload(std::string_view name) {
             LLSERemoveTimeTaskData(scriptEngine);
 #endif
             LLSERemoveAllEventListeners(scriptEngine);
+            LLSERemoveCmdCallback(scriptEngine);
+            LLSERemoveCmdRegister(scriptEngine);
             LLSERemoveAllExportedFuncs(scriptEngine);
             EngineOwnData::clearEngineObjects(scriptEngine);
         }

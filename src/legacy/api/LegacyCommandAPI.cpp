@@ -15,6 +15,11 @@
 #include <string>
 #include <vector>
 
+bool LLSERemoveCmdRegister(std::shared_ptr<ScriptEngine> engine) {
+    std::erase_if(localShareData->fakeCommandsMap, [&engine](auto& data) { return data.second.engine == engine; });
+    return true;
+}
+
 namespace lse::legacy_command {
 void registerLegacyCommand(
     std::string const&                             name,

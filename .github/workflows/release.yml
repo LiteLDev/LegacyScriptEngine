@@ -4,7 +4,18 @@ on:
       - published
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate release stuff (lip.toml, CHANGELOG.md, etc.)
+        run: |
+          npm i -g keep-a-changelog@2.8.0
+          python scripts/validate_release.py --tag ${{ github.event.release.tag_name }}
+
   build:
+    needs: validate
     runs-on: windows-latest
     strategy:
       matrix:
@@ -80,16 +91,12 @@ jobs:
           sentry-cli debug-files upload --include-sources artifact
 
   update-release-notes:
+    needs: validate
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - name: Validate release stuff (lip.toml, CHANGELOG.md, etc.)
-        run: |
-          npm i -g keep-a-changelog@2.8.0
-          python scripts/validate_release.py --tag ${{ github.event.release.tag_name }}
 
       - id: extract-release-notes
         uses: ffurrer2/extract-release-notes@v3

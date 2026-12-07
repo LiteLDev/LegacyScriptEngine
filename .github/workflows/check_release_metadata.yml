@@ -1,0 +1,27 @@
+on:
+  pull_request:
+    paths:
+      - .github/workflows/check_release_metadata.yml
+      - CHANGELOG.md
+      - lip.toml
+      - scripts/validate_release.py
+  push:
+    paths:
+      - .github/workflows/check_release_metadata.yml
+      - CHANGELOG.md
+      - lip.toml
+      - scripts/validate_release.py
+    branches:
+      - '**'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate release metadata (lip.toml, CHANGELOG.md)
+        run: |
+          npm i -g keep-a-changelog@2.8.0
+          python scripts/validate_release.py

@@ -1,8 +1,7 @@
 # Contributing to LegacyScriptEngine
 
 Thank you for helping out! To *use* LegacyScriptEngine, see the [documentation](https://levimc.org/LegacyScriptEngine/)
-and the tutorials [Install mods on your server](https://levimc.org/tutorials/server/install-mods/) and
-[Your first script plugin](https://levimc.org/tutorials/develop/first-script-plugin/).
+and the tutorial [Install mods on your server](https://levimc.org/tutorials/server/install-mods/).
 
 ## Issues
 

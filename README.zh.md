@@ -5,8 +5,7 @@
 
 ## 安装
 
-请跟随教程[给服务器安装模组](https://levimc.org/zh-Hans/tutorials/server/install-mods/)。想编写插件，请从
-[写你的第一个脚本插件](https://levimc.org/zh-Hans/tutorials/develop/first-script-plugin/)开始。
+请跟随教程[给服务器安装模组](https://levimc.org/zh-Hans/tutorials/server/install-mods/)。
 
 每种语言都有自己的引擎，用 [lip](https://levimc.org/zh-Hans/lip/) 作为包的一个变体安装：
 `lip install LegacyScriptEngine#lua`（或 `#quickjs`、`#nodejs`、`#python`）。不指定变体时，lip 会同时安装 QuickJS 和 Lua 引擎。

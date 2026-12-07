@@ -5,8 +5,7 @@ A plugin engine for running LLSE plugins on LeviLamina
 
 ## Installation
 
-Follow the tutorial [Install mods on your server](https://levimc.org/tutorials/server/install-mods/). To write a
-plugin, start with [Your first script plugin](https://levimc.org/tutorials/develop/first-script-plugin/).
+Follow the tutorial [Install mods on your server](https://levimc.org/tutorials/server/install-mods/).
 
 Each language has its own engine, installed with [lip](https://levimc.org/lip/) as a variant of the package:
 `lip install LegacyScriptEngine#lua` (or `#quickjs`, `#nodejs`, `#python`). Without a variant, lip installs the QuickJS

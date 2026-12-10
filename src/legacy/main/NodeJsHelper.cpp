@@ -30,6 +30,8 @@ bool                     nodeJsInited = false;
 std::vector<std::string> args;
 std::vector<std::string> exec_args;
 
+std::unique_ptr<node::MultiIsolatePlatform> platform = nullptr;
+
 // Owns the node environments. Its destructor destroys the ScriptEngine wrappers before the
 // environments and isolates are torn down, so no ScriptX Global can outlive its isolate
 // during process exit (V8Engine::destroy clears ScriptX's global reference bookkeeping).
@@ -38,14 +40,25 @@ struct EnvironmentSetups {
 
     ~EnvironmentSetups() {
         for (auto& entry : map) {
-            if (entry.first) {
-                entry.first->destroy();
+            auto const& engine = entry.first;
+            auto const& setup  = entry.second;
+            if (!engine || !setup) continue;
+
+            // Node flushes pending V8 foreground tasks while destroying the environment
+            // (Environment::CleanupHandles -> uv_run -> FlushForegroundTasks). ScriptX
+            // registers second-pass phantom callbacks for its managed objects, and those
+            // callbacks access the ScriptEngine. Run them now, while the engine and the
+            // isolate are still alive, instead of letting them run after V8Engine::destroy().
+            if (platform) {
+                auto* isolate = setup->isolate();
+                while (platform->FlushForegroundTasks(isolate)) {}
             }
+
+            engine->destroy();
         }
     }
 };
 
-std::unique_ptr<node::MultiIsolatePlatform>                           platform = nullptr;
 std::unordered_map<std::shared_ptr<ScriptEngine>, node::Environment*> environments;
 EnvironmentSetups                                                     setups;
 std::unordered_map<node::Environment*, bool>                          isRunning;
